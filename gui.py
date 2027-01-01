@@ -679,21 +679,13 @@ HTML = """<!DOCTYPE html>
   .reader-bar .reader-page { font-size: 13px; color: #8b8f98; white-space: nowrap; }
   .reader-bar .reader-close { background: #dc2626; padding: 8px 16px; font-size: 13px; }
   .reader-body {
-    flex: 1; display: flex; align-items: center; justify-content: center;
-    overflow: hidden; position: relative;
+    flex: 1; overflow-y: auto; overflow-x: hidden; position: relative;
+    -webkit-overflow-scrolling: touch;
   }
   .reader-body img {
-    max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+    display: block; margin: 0 auto;
+    width: 100%; max-width: 900px; height: auto;
   }
-  .reader-nav {
-    position: absolute; top: 50%; transform: translateY(-50%);
-    background: rgba(26, 29, 38, .75); border: 1px solid #2a2e3a;
-    color: #fff; font-size: 30px; width: 52px; height: 84px;
-    border-radius: 10px; padding: 0; line-height: 1;
-  }
-  .reader-nav:hover { background: #4f7cff; }
-  .reader-nav.prev { left: 14px; }
-  .reader-nav.next { right: 14px; }
   .reader-tip { text-align: center; color: #555; font-size: 12px; padding: 6px 0 10px; }
 
   /* 漫画库手机卡片 */
@@ -734,7 +726,6 @@ HTML = """<!DOCTYPE html>
     .chip { padding: 6px 11px; font-size: 12px; }
     .modal-box { padding: 22px 18px; }
     .modal-text { font-size: 13px; }
-    .reader-nav { width: 44px; height: 76px; font-size: 26px; }
     .mini-btn { padding: 9px 12px; }
     #saveSettingsBtn { width: 100%; }
   }
@@ -876,12 +867,8 @@ HTML = """<!DOCTYPE html>
     <span class="reader-page" id="readerPage"></span>
     <button class="reader-close" onclick="closeReader()">关闭 (Esc)</button>
   </div>
-  <div class="reader-body">
-    <button class="reader-nav prev" onclick="pageNav(-1)" title="上一页 (←)">‹</button>
-    <img id="readerImg" alt="漫画页">
-    <button class="reader-nav next" onclick="pageNav(1)" title="下一页 (→)">›</button>
-  </div>
-  <div class="reader-tip">← → ↑ ↓ 键或上下左右滑动翻页，Esc 关闭</div>
+  <div class="reader-body" id="readerBody"></div>
+  <div class="reader-tip">上下滚动连续阅读，← → 跳页，Esc 关闭</div>
 </div>
 
 <script>
@@ -1225,7 +1212,7 @@ function exportHistory() {
 
 /* ---------- 在线阅读 ---------- */
 
-let reading = null; // { id, title, pages, page }
+let reading = null; // { id, title, pages, cur }
 
 function askRead(id) {
   const modal = document.getElementById('privacyModal');
@@ -1253,58 +1240,75 @@ function confirmRead() {
     .then(r => r.json())
     .then(data => {
       if (!data.ok) { alert(data.msg); return; }
-      reading = { id: id, title: data.title, pages: data.pages, page: 1 };
-      showPage();
+      openReader(id, data.title, data.pages);
     })
     .catch(e => alert('读取失败: ' + e));
 }
 
-function showPage() {
+// 连续滚动阅读：全部页面按顺序纵向排列，懒加载，适合长条漫
+function openReader(id, title, pages) {
+  reading = { id: id, title: title, pages: pages, cur: 1 };
   document.getElementById('reader').hidden = false;
-  document.getElementById('readerTitle').textContent = reading.title;
-  document.getElementById('readerPage').textContent = reading.page + ' / ' + reading.pages;
-  document.getElementById('readerImg').src = '/image/' + reading.id + '/' + reading.page;
+  document.getElementById('readerTitle').textContent = title;
+  document.getElementById('readerPage').textContent = '1 / ' + pages;
+  const body = document.getElementById('readerBody');
+  body.innerHTML = '';
+  for (let i = 1; i <= pages; i++) {
+    const img = document.createElement('img');
+    img.dataset.page = i;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = '第' + i + '页';
+    img.src = '/image/' + id + '/' + i;
+    body.appendChild(img);
+  }
+  body.scrollTop = 0;
 }
 
-function pageNav(delta) {
+function jumpPage(p) {
   if (!reading) return;
-  const p = reading.page + delta;
-  if (p < 1 || p > reading.pages) return;
-  reading.page = p;
-  showPage();
+  p = Math.min(Math.max(1, p), reading.pages);
+  const img = document.querySelector('#readerBody img[data-page="' + p + '"]');
+  if (img) { img.scrollIntoView({ block: 'start' }); reading.cur = p; }
 }
 
 function closeReader() {
   document.getElementById('reader').hidden = true;
-  document.getElementById('readerImg').src = '';
+  document.getElementById('readerBody').innerHTML = '';
   reading = null;
 }
 
-document.addEventListener('keydown', e => {
-  if (document.getElementById('reader').hidden) return;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') pageNav(-1);
-  else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') pageNav(1);
-  else if (e.key === 'Escape') closeReader();
-});
-
-// 手机：上下/左右滑动都能翻页（上滑/左滑=下一页，下滑/右滑=上一页）
+// 滚动时同步顶部页码指示（以视口中线所在的已加载页为准）
 (function () {
-  const body = document.querySelector('.reader-body');
-  let sx = 0, sy = 0;
-  body.addEventListener('touchstart', e => {
-    sx = e.touches[0].clientX;
-    sy = e.touches[0].clientY;
-  }, { passive: true });
-  body.addEventListener('touchend', e => {
-    const dx = e.changedTouches[0].clientX - sx;
-    const dy = e.changedTouches[0].clientY - sy;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      pageNav(dx < 0 ? 1 : -1);
-    } else if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5) {
-      pageNav(dy < 0 ? 1 : -1);
-    }
+  const body = document.getElementById('readerBody');
+  let ticking = false;
+  body.addEventListener('scroll', () => {
+    if (ticking || !reading) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = body.scrollTop + body.clientHeight * 0.5;
+      let cur = 1;
+      for (const img of body.children) {
+        if (img.offsetHeight <= 0) continue;  // 懒加载未完成的页不参与判定
+        if (img.offsetTop <= y) cur = +img.dataset.page;
+        else break;
+      }
+      reading.cur = cur;
+      document.getElementById('readerPage').textContent = cur + ' / ' + reading.pages;
+    });
   }, { passive: true });
 })();
+
+document.addEventListener('keydown', e => {
+  if (document.getElementById('reader').hidden) return;
+  const body = document.getElementById('readerBody');
+  if (e.key === 'ArrowDown' || e.key === 'PageDown') body.scrollBy({ top: body.clientHeight * 0.85, behavior: 'smooth' });
+  else if (e.key === 'ArrowUp' || e.key === 'PageUp') body.scrollBy({ top: -body.clientHeight * 0.85, behavior: 'smooth' });
+  else if (e.key === 'ArrowRight' && reading) jumpPage(reading.cur + 1);
+  else if (e.key === 'ArrowLeft' && reading) jumpPage(reading.cur - 1);
+  else if (e.key === 'Escape') closeReader();
+});
 
 function loadSettings() {
   fetch('/api/settings').then(r => r.json()).then(data => {

@@ -638,15 +638,15 @@ HTML = """<!DOCTYPE html>
   .field .hint { font-size: 12px; color: #6b7180; margin-top: 6px; }
   #saveSettingsBtn { background: #4f7cff; }
 
-  /* 隐私提醒弹窗：背后整页模糊 */
-  #privacyModal {
+  /* 弹窗（隐私提醒/关于）：背后整页模糊 */
+  #privacyModal, #aboutModal {
     position: fixed; inset: 0; z-index: 200;
     background: rgba(10, 12, 18, .35);
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
     display: flex; align-items: center; justify-content: center;
   }
-  #privacyModal[hidden] { display: none; }
+  #privacyModal[hidden], #aboutModal[hidden] { display: none; }
   .modal-box {
     background: #1a1d26; border: 1px solid #3b4152; border-radius: 14px;
     padding: 28px 32px; max-width: 400px; width: calc(100% - 48px);
@@ -659,6 +659,7 @@ HTML = """<!DOCTYPE html>
   .modal-actions { display: flex; gap: 12px; justify-content: center; }
   .modal-actions .btn-ok { background: #4f7cff; }
   .modal-actions .btn-cancel { background: #333849; }
+  .modal-text a { color: #4f7cff; }
 
   /* 在线阅读器（全屏） */
   #reader {
@@ -678,21 +679,13 @@ HTML = """<!DOCTYPE html>
   .reader-bar .reader-page { font-size: 13px; color: #8b8f98; white-space: nowrap; }
   .reader-bar .reader-close { background: #dc2626; padding: 8px 16px; font-size: 13px; }
   .reader-body {
-    flex: 1; display: flex; align-items: center; justify-content: center;
-    overflow: hidden; position: relative;
+    flex: 1; overflow-y: auto; overflow-x: hidden; position: relative;
+    -webkit-overflow-scrolling: touch;
   }
   .reader-body img {
-    max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+    display: block; margin: 0 auto;
+    width: 100%; max-width: 900px; height: auto;
   }
-  .reader-nav {
-    position: absolute; top: 50%; transform: translateY(-50%);
-    background: rgba(26, 29, 38, .75); border: 1px solid #2a2e3a;
-    color: #fff; font-size: 30px; width: 52px; height: 84px;
-    border-radius: 10px; padding: 0; line-height: 1;
-  }
-  .reader-nav:hover { background: #4f7cff; }
-  .reader-nav.prev { left: 14px; }
-  .reader-nav.next { right: 14px; }
   .reader-tip { text-align: center; color: #555; font-size: 12px; padding: 6px 0 10px; }
 
   /* 漫画库手机卡片 */
@@ -733,7 +726,6 @@ HTML = """<!DOCTYPE html>
     .chip { padding: 6px 11px; font-size: 12px; }
     .modal-box { padding: 22px 18px; }
     .modal-text { font-size: 13px; }
-    .reader-nav { width: 44px; height: 76px; font-size: 26px; }
     .mini-btn { padding: 9px 12px; }
     #saveSettingsBtn { width: 100%; }
   }
@@ -789,6 +781,7 @@ HTML = """<!DOCTYPE html>
     <button id="tabLibrary" onclick="switchTab('library')">漫画库</button>
     <button id="tabHistory" onclick="switchTab('history')">记录</button>
     <button id="tabSettings" onclick="switchTab('settings')">设置</button>
+    <button id="tabAbout" onclick="showAbout()">关于</button>
   </div>
 
   <div id="page-download" class="tab-page active">
@@ -853,18 +846,29 @@ HTML = """<!DOCTYPE html>
   </div>
 </div>
 
+<div id="aboutModal" hidden>
+  <div class="modal-box">
+    <div class="modal-icon">ℹ️</div>
+    <div class="modal-title">关于本工具</div>
+    <div class="modal-text">
+      本软件端（图形界面与手机移植版）为作者个人开发，<b>永久免费使用</b>。<br>
+      请仅从作者 GitHub 仓库的 Releases 下载，其他渠道分发的安装包均为盗版，作者不对其安全性负责。<br>
+      底层爬取核心借鉴开源项目 <a href="https://github.com/hect0x7/JMComic-Crawler-Python" target="_blank">JMComic-Crawler-Python</a>（MIT 协议），感谢原作者 hect0x7。
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ok" onclick="hideAbout()">我知道了</button>
+    </div>
+  </div>
+</div>
+
 <div id="reader" hidden>
   <div class="reader-bar">
     <span class="reader-title" id="readerTitle"></span>
     <span class="reader-page" id="readerPage"></span>
     <button class="reader-close" onclick="closeReader()">关闭 (Esc)</button>
   </div>
-  <div class="reader-body">
-    <button class="reader-nav prev" onclick="pageNav(-1)" title="上一页 (←)">‹</button>
-    <img id="readerImg" alt="漫画页">
-    <button class="reader-nav next" onclick="pageNav(1)" title="下一页 (→)">›</button>
-  </div>
-  <div class="reader-tip">← → 键或左右滑动翻页，Esc 关闭</div>
+  <div class="reader-body" id="readerBody"></div>
+  <div class="reader-tip">上下滚动连续阅读，← → 跳页，Esc 关闭</div>
 </div>
 
 <script>
@@ -1208,7 +1212,7 @@ function exportHistory() {
 
 /* ---------- 在线阅读 ---------- */
 
-let reading = null; // { id, title, pages, page }
+let reading = null; // { id, title, pages, cur }
 
 function askRead(id) {
   const modal = document.getElementById('privacyModal');
@@ -1220,6 +1224,14 @@ function cancelRead() {
   document.getElementById('privacyModal').hidden = true;
 }
 
+function showAbout() {
+  document.getElementById('aboutModal').hidden = false;
+}
+
+function hideAbout() {
+  document.getElementById('aboutModal').hidden = true;
+}
+
 function confirmRead() {
   const modal = document.getElementById('privacyModal');
   const id = modal.dataset.id;
@@ -1228,56 +1240,75 @@ function confirmRead() {
     .then(r => r.json())
     .then(data => {
       if (!data.ok) { alert(data.msg); return; }
-      reading = { id: id, title: data.title, pages: data.pages, page: 1 };
-      showPage();
+      openReader(id, data.title, data.pages);
     })
     .catch(e => alert('读取失败: ' + e));
 }
 
-function showPage() {
+// 连续滚动阅读：全部页面按顺序纵向排列，懒加载，适合长条漫
+function openReader(id, title, pages) {
+  reading = { id: id, title: title, pages: pages, cur: 1 };
   document.getElementById('reader').hidden = false;
-  document.getElementById('readerTitle').textContent = reading.title;
-  document.getElementById('readerPage').textContent = reading.page + ' / ' + reading.pages;
-  document.getElementById('readerImg').src = '/image/' + reading.id + '/' + reading.page;
+  document.getElementById('readerTitle').textContent = title;
+  document.getElementById('readerPage').textContent = '1 / ' + pages;
+  const body = document.getElementById('readerBody');
+  body.innerHTML = '';
+  for (let i = 1; i <= pages; i++) {
+    const img = document.createElement('img');
+    img.dataset.page = i;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = '第' + i + '页';
+    img.src = '/image/' + id + '/' + i;
+    body.appendChild(img);
+  }
+  body.scrollTop = 0;
 }
 
-function pageNav(delta) {
+function jumpPage(p) {
   if (!reading) return;
-  const p = reading.page + delta;
-  if (p < 1 || p > reading.pages) return;
-  reading.page = p;
-  showPage();
+  p = Math.min(Math.max(1, p), reading.pages);
+  const img = document.querySelector('#readerBody img[data-page="' + p + '"]');
+  if (img) { img.scrollIntoView({ block: 'start' }); reading.cur = p; }
 }
 
 function closeReader() {
   document.getElementById('reader').hidden = true;
-  document.getElementById('readerImg').src = '';
+  document.getElementById('readerBody').innerHTML = '';
   reading = null;
 }
 
-document.addEventListener('keydown', e => {
-  if (document.getElementById('reader').hidden) return;
-  if (e.key === 'ArrowLeft') pageNav(-1);
-  else if (e.key === 'ArrowRight') pageNav(1);
-  else if (e.key === 'Escape') closeReader();
-});
-
-// 手机：左右滑动翻页
+// 滚动时同步顶部页码指示（以视口中线所在的已加载页为准）
 (function () {
-  const body = document.querySelector('.reader-body');
-  let sx = 0, sy = 0;
-  body.addEventListener('touchstart', e => {
-    sx = e.touches[0].clientX;
-    sy = e.touches[0].clientY;
-  }, { passive: true });
-  body.addEventListener('touchend', e => {
-    const dx = e.changedTouches[0].clientX - sx;
-    const dy = e.changedTouches[0].clientY - sy;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      pageNav(dx < 0 ? 1 : -1);
-    }
+  const body = document.getElementById('readerBody');
+  let ticking = false;
+  body.addEventListener('scroll', () => {
+    if (ticking || !reading) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = body.scrollTop + body.clientHeight * 0.5;
+      let cur = 1;
+      for (const img of body.children) {
+        if (img.offsetHeight <= 0) continue;  // 懒加载未完成的页不参与判定
+        if (img.offsetTop <= y) cur = +img.dataset.page;
+        else break;
+      }
+      reading.cur = cur;
+      document.getElementById('readerPage').textContent = cur + ' / ' + reading.pages;
+    });
   }, { passive: true });
 })();
+
+document.addEventListener('keydown', e => {
+  if (document.getElementById('reader').hidden) return;
+  const body = document.getElementById('readerBody');
+  if (e.key === 'ArrowDown' || e.key === 'PageDown') body.scrollBy({ top: body.clientHeight * 0.85, behavior: 'smooth' });
+  else if (e.key === 'ArrowUp' || e.key === 'PageUp') body.scrollBy({ top: -body.clientHeight * 0.85, behavior: 'smooth' });
+  else if (e.key === 'ArrowRight' && reading) jumpPage(reading.cur + 1);
+  else if (e.key === 'ArrowLeft' && reading) jumpPage(reading.cur - 1);
+  else if (e.key === 'Escape') closeReader();
+});
 
 function loadSettings() {
   fetch('/api/settings').then(r => r.json()).then(data => {
@@ -1863,12 +1894,15 @@ if __name__ == '__main__':
         run_worker(sys.argv[sys.argv.index('--worker') + 1])
         sys.exit(0)
 
+    port = 5000
+    if '--port' in sys.argv:  # 5000 被其他程序占用时可用 --port 换端口
+        port = int(sys.argv[sys.argv.index('--port') + 1])
     os.makedirs(DATA_DIR, exist_ok=True)
     save_config(load_config())  # 首次运行写入默认配置
     write_option_file()
-    url = 'http://127.0.0.1:5000'
+    url = f'http://127.0.0.1:{port}'
     print(f'界面地址: {url}')
     print(f'数据目录: {DATA_DIR}')
     if '--no-browser' not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
-    app.run(host='127.0.0.1', port=5000, threaded=True)
+    app.run(host='127.0.0.1', port=port, threaded=True)

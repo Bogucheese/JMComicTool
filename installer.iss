@@ -1,5 +1,5 @@
 #define MyAppName "JMComic 爬取工具"
-#define MyAppVersion "1.7.0"
+#define MyAppVersion "1.7.1"
 #define MyAppExe "JMComicTool.exe"
 
 [Setup]

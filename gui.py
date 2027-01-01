@@ -851,8 +851,9 @@ HTML = """<!DOCTYPE html>
     <div class="modal-icon">ℹ️</div>
     <div class="modal-title">关于本工具</div>
     <div class="modal-text">
-      本软件端（图形界面与手机移植版）为作者个人开发，<b>永久免费使用</b>。<br>
-      请仅从作者 GitHub 仓库的 Releases 下载，其他渠道分发的安装包均为盗版，作者不对其安全性负责。<br>
+      软件端作者：<a href="https://github.com/Bogucheese" target="_blank">@Bogucheese</a>，<b>永久免费使用</b>。<br>
+      本工具发布仓库：<a href="https://github.com/Bogucheese/JMComicTool" target="_blank">github.com/Bogucheese/JMComicTool</a><br>
+      请仅从上述仓库的 Releases 下载，其他渠道分发的安装包均为盗版，作者不对其安全性负责。<br>
       底层爬取核心借鉴开源项目 <a href="https://github.com/hect0x7/JMComic-Crawler-Python" target="_blank">JMComic-Crawler-Python</a>（MIT 协议），感谢原作者 hect0x7。
     </div>
     <div class="modal-actions">

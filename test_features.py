@@ -57,7 +57,8 @@ try:
 
     html = urllib.request.urlopen(base + '/', timeout=10).read().decode('utf-8')
     for token in ['privacyModal', 'backdrop-filter: blur', 'function startDownload',
-                  'function askRead', 'function confirmRead', 'function pageNav']:
+                  'function askRead', 'function confirmRead',
+                  'function openReader', 'id="aboutModal"']:
         assert token in html, f'HTML missing {token}'
     print('HTML tokens ok')
 

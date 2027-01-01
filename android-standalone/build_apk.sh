@@ -13,6 +13,7 @@ fi
 # 1. 同步 Python 源码
 cp "$HERE/../gui.py" "$HERE/app/src/main/python/jmtool.py"
 PROJ="$(dirname "$HERE")"
+rm -rf "$HERE/app/src/main/python/jmcomic"
 cp -r "$PROJ/src/jmcomic" "$HERE/app/src/main/python/jmcomic"
 # 2. 构建
 cd "$HERE"

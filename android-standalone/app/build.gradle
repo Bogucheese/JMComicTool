@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+android {
+    namespace 'com.jmcomic.tool'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.jmcomic.tool'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters 'arm64-v8a' }
+        chaquopy {
+            defaultConfig {
+                version '3.13'
+                // buildPython 不写死，Chaquopy 会按版本号在 PATH 上找 python3.13
+                // （打包脚本 build_apk.sh 会自动补 PATH；也可在此填你本机的绝对路径）
+                pip {
+                    install 'flask'
+                    install 'pyyaml'
+                    install 'requests'
+                    install 'pillow'
+                    install 'pycryptodome'
+                    install 'fpdf2'
+                }
+            }
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+}
